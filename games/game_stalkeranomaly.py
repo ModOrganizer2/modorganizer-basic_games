@@ -10,8 +10,13 @@ from ..basic_features.basic_save_game_info import (
     BasicGameSaveGame,
     BasicGameSaveGameInfo,
 )
+from ..basic_features import BasicLocalSavegames
 from ..basic_game import BasicGame
 from .stalkeranomaly import XRSave
+
+from shutil import copy
+
+import sys
 
 
 class StalkerAnomalyModDataChecker(mobase.ModDataChecker):
@@ -212,6 +217,93 @@ class StalkerAnomalySaveGameInfo(BasicGameSaveGameInfo):
         return StalkerAnomalySaveGameInfoWidget(parent)
 
 
+# path to ancestor mo_fsgame.ltx
+# relative to this plugin's path
+parent_mo_fsgame_dir = "./stalkeranomaly/mo_fsgame.ltx"
+
+
+
+class StalkerLocalSaveGame(BasicLocalSavegames):
+    def __init__(self, game: mobase.IPluginGame):
+        super().__init__(game)
+
+
+    def mo_game_save_dir(self) -> str:
+        """Returns str path to `mo_appdata` in game directory"""
+        return self._game.gameDirectory().filePath("mo_appdata")
+        
+
+    def prepareProfile(self, profile: mobase.IProfile) -> bool:
+        isLocalSavesEnabled = profile.localSavesEnabled()
+
+        ## local saves disabled
+        ## quit early
+        if not isLocalSavesEnabled:
+            return isLocalSavesEnabled
+        
+        ## if local saves enabled
+        ## continue on
+        if not QDir(parent_mo_fsgame_dir).exists():
+            error_msg = (
+                'Failed to find "MO2/plugins/basic_games/games/stalkeranomaly/mo_fsgame.ltx",\n'
+                'Make sure MO2 is installed correctly, and the Stalker Anomaly plugin is installed correctly.'
+            )
+            print(error_msg, file=sys.stderr)
+            return isLocalSavesEnabled
+        
+        
+        profile_path = QDir(profile.absolutePath())
+        local_comps_dir_name = "_local_save_components"
+
+        # create parent _local_save_components folder 
+        profile_path.mkdir(local_comps_dir_name)
+
+        ## copy ancestor mo_fsgame.ltx to profile saves dir
+        # if not profile_path.exists(f'{local_comps_dir_name}/mo_fsgame.ltx'):
+            
+
+        ## create mo_appdata folder in game root
+
+        return isLocalSavesEnabled
+
+    def mappings(self, profile_save_dir: QDir):
+        print(f'profileSaves = {profile_save_dir.absolutePath()}')
+        print(f'{self.game_save_dir() = }')
+        gameDir = self._game.gameDirectory()
+
+        print(f'{self.mo_game_save_dir() = }\ngame mo_appdata = {gameDir.filePath("mo_appdata")}')
+
+        
+        
+        localsaves = mobase.Mapping(
+                source=profile_save_dir.absolutePath(),
+                destination=self.mo_game_save_dir(),
+                is_directory=True,
+                create_target=True,
+            )
+
+        mo_fsgame = mobase.Mapping(
+            source=profile_save_dir.filePath("_local_save_components/mo_fsgame.ltx"),
+            destination=gameDir.filePath("mo_fsgame.ltx"),
+            is_directory=False,
+            create_target=True
+        )
+
+        gameDir.mkdir("mo_appdata")
+
+        # print(f'local_save_comps = {profile_save_dir.filePath("_local_save_components/mo_appdata")}')
+        # print(f'{gameDir.filePath("mo_appdata") = }')
+        # mo_appdata = mobase.Mapping(
+        #     # source=gameDir.filePath("mo_appdata"),
+        #     source=profile_save_dir.filePath("_local_save_components/mo_appdata"),
+        #     destination=gameDir.filePath("mo_appdata"),
+        #     is_directory=True,
+        #     create_target=True
+        # )
+
+        return [ localsaves, mo_fsgame]
+
+
 class StalkerAnomalyGame(BasicGame, mobase.IPluginFileMapper):
     Name = "STALKER Anomaly"
     Author = "Qudix"
@@ -224,14 +316,14 @@ class StalkerAnomalyGame(BasicGame, mobase.IPluginFileMapper):
     GameNexusId = 3743
     GameBinary = "AnomalyLauncher.exe"
     GameDataPath = ""
-    GameDocumentsDirectory = "%GAME_PATH%/appdata"
+    GameDocumentsDirectory = r"%GAME_PATH%/appdata"
     GameSupportURL = (
         r"https://github.com/ModOrganizer2/modorganizer-basic_games/wiki/"
         "Game:-S.T.A.L.K.E.R.-Anomaly"
     )
 
     GameSaveExtension = "scop"
-    GameSavesDirectory = "%GAME_DOCUMENTS%/savedgames"
+    GameSavesDirectory = r"%GAME_DOCUMENTS%/"
 
     def __init__(self):
         BasicGame.__init__(self)
@@ -242,6 +334,9 @@ class StalkerAnomalyGame(BasicGame, mobase.IPluginFileMapper):
         self._register_feature(StalkerAnomalyModDataChecker())
         self._register_feature(StalkerAnomalyModDataContent())
         self._register_feature(StalkerAnomalySaveGameInfo())
+        print(f'GameSavesDir = {self.GameSavesDirectory}', file=sys.stderr)
+        print(f'savesDir = {self.savesDirectory().absolutePath()}', file=sys.stderr)
+        self._register_feature(StalkerLocalSaveGame(self))
         organizer.onAboutToRun(lambda _str: self.aboutToRun(_str))
         return True
 
@@ -277,17 +372,32 @@ class StalkerAnomalyGame(BasicGame, mobase.IPluginFileMapper):
         ]
 
     def listSaves(self, folder: QDir) -> list[mobase.ISaveGame]:
+        save_games = super().listSaves(folder)
+        path = Path(folder.absolutePath())
         ext = self._mappings.savegameExtension.get()
-        return [
-            StalkerAnomalySaveGame(path)
-            for path in Path(folder.absolutePath()).glob(f"*.{ext}")
-        ]
+        save_games.extend(StalkerAnomalySaveGame(f) for f in path.glob(f'*.{ext}'))
+        return save_games
+        # return [
+        #     StalkerAnomalySaveGame(path)
+        #     for path in Path(folder.absolutePath()).glob(f"*.{ext}")
+        # ]
 
     def mappings(self) -> list[mobase.Mapping]:
-        appdata = self.gameDirectory().filePath("appdata")
+        print(f'profile dir = {self.documentsDirectory()}')
+        gameDir = self.gameDirectory()
+        appdata = gameDir.filePath("appdata")
+
         m = mobase.Mapping()
         m.createTarget = True
         m.isDirectory = True
         m.source = appdata
         m.destination = appdata
-        return [m]
+
+        mo_appdata = mobase.Mapping(
+            source=gameDir.filePath("mo_appdata"),
+            destination=gameDir.filePath("mo_appdata"),
+            is_directory=True,
+            create_target=True
+        )
+
+        return [m, mo_appdata]
