@@ -219,7 +219,7 @@ class StalkerAnomalySaveGameInfo(BasicGameSaveGameInfo):
 
 # path to ancestor mo_fsgame.ltx
 # relative to this plugin's path
-parent_mo_fsgame_dir = "./stalkeranomaly/mo_fsgame.ltx"
+parent_mo_fsgame_dir = "plugins/basic_games/games/stalkeranomaly/mo_fsgame.ltx"
 
 
 
@@ -243,7 +243,13 @@ class StalkerLocalSaveGame(BasicLocalSavegames):
         
         ## if local saves enabled
         ## continue on
-        if not QDir(parent_mo_fsgame_dir).exists():
+
+        ## if the necessary component wasn't installed correctly with MO2
+        mo2_dir = Path("./").resolve()
+        ltxExists: bool = mo2_dir.joinpath("plugins/basic_games/games/stalkeranomaly/mo_fsgame.ltx").exists()
+        
+        ## just fail the whole process
+        if not ltxExists:
             error_msg = (
                 'Failed to find "MO2/plugins/basic_games/games/stalkeranomaly/mo_fsgame.ltx",\n'
                 'Make sure MO2 is installed correctly, and the Stalker Anomaly plugin is installed correctly.'
@@ -251,16 +257,6 @@ class StalkerLocalSaveGame(BasicLocalSavegames):
             print(error_msg, file=sys.stderr)
             return isLocalSavesEnabled
         
-        
-        profile_path = QDir(profile.absolutePath())
-        local_comps_dir_name = "_local_save_components"
-
-        # create parent _local_save_components folder 
-        profile_path.mkdir(local_comps_dir_name)
-
-        ## copy ancestor mo_fsgame.ltx to profile saves dir
-        # if not profile_path.exists(f'{local_comps_dir_name}/mo_fsgame.ltx'):
-            
 
         ## create mo_appdata folder in game root
 
@@ -274,6 +270,10 @@ class StalkerLocalSaveGame(BasicLocalSavegames):
         print(f'{self.mo_game_save_dir() = }\ngame mo_appdata = {gameDir.filePath("mo_appdata")}')
 
         
+        ## maps from MO2/plugins/basic_games/games/stalkeranomaly/mo_fsgame.ltx into the game folder as fsgame.ltx
+        mo2_dir: str = QDir("./").currentPath()
+        mo_ltx_dir: str = QDir(mo2_dir).filePath("plugins/basic_games/games/stalkeranomaly/mo_fsgame.ltx")
+        print(f"{mo_ltx_dir = }")
         
         localsaves = mobase.Mapping(
                 source=profile_save_dir.absolutePath(),
@@ -282,11 +282,12 @@ class StalkerLocalSaveGame(BasicLocalSavegames):
                 create_target=True,
             )
 
+        ## override the game's fsgame.ltx with our own, pointing to mo_appdata instead
         mo_fsgame = mobase.Mapping(
-            source=profile_save_dir.filePath("_local_save_components/mo_fsgame.ltx"),
-            destination=gameDir.filePath("mo_fsgame.ltx"),
+            source=mo_ltx_dir,
+            destination=gameDir.filePath("fsgame.ltx"),
             is_directory=False,
-            create_target=True
+            create_target=False
         )
 
         gameDir.mkdir("mo_appdata")
