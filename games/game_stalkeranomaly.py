@@ -234,7 +234,13 @@ class StalkerLocalSaveGame(BasicLocalSavegames):
         
 
     def prepareProfile(self, profile: mobase.IProfile) -> bool:
-        isLocalSavesEnabled = profile.localSavesEnabled()
+        """Prepare profile with necessary pieces for local saves and local configs
+
+
+        Returns:
+            bool: whether local saves are enabled or not for this profile 
+        """
+        isLocalSavesEnabled: bool = profile.localSavesEnabled()
 
         ## local saves disabled
         ## quit early
@@ -254,11 +260,15 @@ class StalkerLocalSaveGame(BasicLocalSavegames):
                 'Failed to find "MO2/plugins/basic_games/games/stalkeranomaly/mo_fsgame.ltx",\n'
                 'Make sure MO2 is installed correctly, and the Stalker Anomaly plugin is installed correctly.'
             )
+            # TODO: implement error dialog box
             print(error_msg, file=sys.stderr)
             return isLocalSavesEnabled
         
 
         ## create mo_appdata folder in game root
+        ## needs to exist to redirect game to this appdata, where local saves will be mapped
+        # self._game.gameDirectory().mkdir("mo_appdata")
+
 
         return isLocalSavesEnabled
 
@@ -290,17 +300,14 @@ class StalkerLocalSaveGame(BasicLocalSavegames):
             create_target=False
         )
 
-        gameDir.mkdir("mo_appdata")
-
-        # print(f'local_save_comps = {profile_save_dir.filePath("_local_save_components/mo_appdata")}')
-        # print(f'{gameDir.filePath("mo_appdata") = }')
+        # mo_appdata_dir: str = gameDir.filePath("mo_appdata")
         # mo_appdata = mobase.Mapping(
-        #     # source=gameDir.filePath("mo_appdata"),
-        #     source=profile_save_dir.filePath("_local_save_components/mo_appdata"),
-        #     destination=gameDir.filePath("mo_appdata"),
+        #     source=mo_appdata_dir,
+        #     destination=mo_appdata_dir,
         #     is_directory=True,
         #     create_target=True
         # )
+
 
         return [ localsaves, mo_fsgame]
 
@@ -384,7 +391,7 @@ class StalkerAnomalyGame(BasicGame, mobase.IPluginFileMapper):
         # ]
 
     def mappings(self) -> list[mobase.Mapping]:
-        print(f'profile dir = {self.documentsDirectory()}')
+        # print(f'profile dir = {self.documentsDirectory()}')
         gameDir = self.gameDirectory()
         appdata = gameDir.filePath("appdata")
 
@@ -394,11 +401,4 @@ class StalkerAnomalyGame(BasicGame, mobase.IPluginFileMapper):
         m.source = appdata
         m.destination = appdata
 
-        mo_appdata = mobase.Mapping(
-            source=gameDir.filePath("mo_appdata"),
-            destination=gameDir.filePath("mo_appdata"),
-            is_directory=True,
-            create_target=True
-        )
-
-        return [m, mo_appdata]
+        return [m]
