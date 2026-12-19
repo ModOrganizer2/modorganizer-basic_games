@@ -14,7 +14,6 @@ from ..basic_features import BasicLocalSavegames
 from ..basic_game import BasicGame
 from .stalkeranomaly import XRSave
 
-from shutil import copy
 
 import sys
 
@@ -304,9 +303,20 @@ class StalkerLocalSaveGame(BasicLocalSavegames):
             create_target=False
         )
 
+        ## mapping user.ltx into mo_appdata
+        print(f"profile ini path = {QDir(profile_save_dir.filePath("../user.ltx")).absolutePath()}")
+        profile_user_ltx: str = QDir(profile_save_dir.filePath("../user.ltx")).absolutePath()
+        mo_game_user_ltx: str = QDir(self.mo_game_save_dir()).filePath("user.ltx")
+
+        profile_ini = mobase.Mapping(
+            source = profile_user_ltx,
+            destination=mo_game_user_ltx,
+            is_directory=False,
+            create_target=False
+        )
 
 
-        return [ localsaves, mo_fsgame]
+        return [ localsaves, mo_fsgame, profile_ini]
 
 
 class StalkerAnomalyGame(BasicGame, mobase.IPluginFileMapper):
@@ -328,7 +338,8 @@ class StalkerAnomalyGame(BasicGame, mobase.IPluginFileMapper):
     )
 
     GameSaveExtension = "scop"
-    GameSavesDirectory = r"%GAME_DOCUMENTS%/"
+    GameSavesDirectory = r"%GAME_DOCUMENTS%/appdata"
+    GameIniFiles: list[str] = ["user.ltx"]
 
     def __init__(self):
         BasicGame.__init__(self)
@@ -358,6 +369,7 @@ class StalkerAnomalyGame(BasicGame, mobase.IPluginFileMapper):
                 with open(dbg_path, "w", encoding="utf-8"):
                     pass
         return True
+
 
     def executables(self) -> list[mobase.ExecutableInfo]:
         info = [
@@ -397,5 +409,6 @@ class StalkerAnomalyGame(BasicGame, mobase.IPluginFileMapper):
         m.isDirectory = True
         m.source = appdata
         m.destination = appdata
+        
 
         return [m]
