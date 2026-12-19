@@ -264,11 +264,14 @@ class StalkerLocalSaveGame(BasicLocalSavegames):
             print(error_msg, file=sys.stderr)
             return isLocalSavesEnabled
         
+        ## default user.ltx establishment
+        profile_path: Path = Path(profile.absolutePath()) ## returns profile/saves
+        if profile_path.exists():
+            profile_user_ltx: Path = profile_path / "user.ltx"
 
-        ## create mo_appdata folder in game root
-        ## needs to exist to redirect game to this appdata, where local saves will be mapped
-        # self._game.gameDirectory().mkdir("mo_appdata")
-
+            ## create empty user.ltx
+            if not profile_user_ltx.exists():
+                profile_user_ltx.touch()
 
         return isLocalSavesEnabled
 
@@ -285,6 +288,7 @@ class StalkerLocalSaveGame(BasicLocalSavegames):
         mo_ltx_dir: str = QDir(mo2_dir).filePath("plugins/basic_games/games/stalkeranomaly/mo_fsgame.ltx")
         print(f"{mo_ltx_dir = }")
         
+        ## mapping profile saves to mo_appdata
         localsaves = mobase.Mapping(
                 source=profile_save_dir.absolutePath(),
                 destination=self.mo_game_save_dir(),
@@ -300,13 +304,6 @@ class StalkerLocalSaveGame(BasicLocalSavegames):
             create_target=False
         )
 
-        # mo_appdata_dir: str = gameDir.filePath("mo_appdata")
-        # mo_appdata = mobase.Mapping(
-        #     source=mo_appdata_dir,
-        #     destination=mo_appdata_dir,
-        #     is_directory=True,
-        #     create_target=True
-        # )
 
 
         return [ localsaves, mo_fsgame]
