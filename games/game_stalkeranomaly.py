@@ -1,3 +1,4 @@
+import sys
 from enum import IntEnum
 from pathlib import Path
 
@@ -6,16 +7,13 @@ from PyQt6.QtWidgets import QLabel, QVBoxLayout, QWidget
 
 import mobase
 
+from ..basic_features import BasicLocalSavegames
 from ..basic_features.basic_save_game_info import (
     BasicGameSaveGame,
     BasicGameSaveGameInfo,
 )
-from ..basic_features import BasicLocalSavegames
 from ..basic_game import BasicGame
 from .stalkeranomaly import XRSave
-
-
-import sys
 
 
 class StalkerAnomalyModDataChecker(mobase.ModDataChecker):
@@ -28,9 +26,8 @@ class StalkerAnomalyModDataChecker(mobase.ModDataChecker):
 
     def hasValidFolders(self, tree: mobase.IFileTree) -> bool:
         for e in tree:
-            if e.isDir():
-                if e.name().lower() in self._valid_folders:
-                    return True
+            if e.isDir() and e.name().lower() in self._valid_folders:
+                return True
 
         return False
 
@@ -38,9 +35,8 @@ class StalkerAnomalyModDataChecker(mobase.ModDataChecker):
         lost_db: list[mobase.FileTreeEntry] = []
 
         for e in tree:
-            if e.isFile():
-                if e.suffix().lower().startswith("db"):
-                    lost_db.append(e)
+            if e.isFile() and e.suffix().lower().startswith("db"):
+                lost_db.append(e)
 
         return lost_db
 
@@ -221,23 +217,20 @@ class StalkerAnomalySaveGameInfo(BasicGameSaveGameInfo):
 parent_mo_fsgame_dir = "plugins/basic_games/games/stalkeranomaly/mo_fsgame.ltx"
 
 
-
 class StalkerLocalSaveGame(BasicLocalSavegames):
     def __init__(self, game: mobase.IPluginGame):
         super().__init__(game)
 
-
     def mo_game_save_dir(self) -> str:
         """Returns str path to `mo_appdata` in game directory"""
         return self._game.gameDirectory().filePath("mo_appdata")
-        
 
     def prepareProfile(self, profile: mobase.IProfile) -> bool:
         """Prepare profile with necessary pieces for local saves and local configs
 
 
         Returns:
-            bool: whether local saves are enabled or not for this profile 
+            bool: whether local saves are enabled or not for this profile
         """
         isLocalSavesEnabled: bool = profile.localSavesEnabled()
 
@@ -245,26 +238,28 @@ class StalkerLocalSaveGame(BasicLocalSavegames):
         ## quit early
         if not isLocalSavesEnabled:
             return isLocalSavesEnabled
-        
+
         ## if local saves enabled
         ## continue on
 
         ## if the necessary component wasn't installed correctly with MO2
         mo2_dir = Path("./").resolve()
-        ltxExists: bool = mo2_dir.joinpath("plugins/basic_games/games/stalkeranomaly/mo_fsgame.ltx").exists()
-        
+        ltxExists: bool = mo2_dir.joinpath(
+            "plugins/basic_games/games/stalkeranomaly/mo_fsgame.ltx"
+        ).exists()
+
         ## just fail the whole process
         if not ltxExists:
             error_msg = (
                 'Failed to find "MO2/plugins/basic_games/games/stalkeranomaly/mo_fsgame.ltx",\n'
-                'Make sure MO2 is installed correctly, and the Stalker Anomaly plugin is installed correctly.'
+                "Make sure MO2 is installed correctly, and the Stalker Anomaly plugin is installed correctly."
             )
             # TODO: implement error dialog box
             print(error_msg, file=sys.stderr)
             return isLocalSavesEnabled
-        
+
         ## default user.ltx establishment
-        profile_path: Path = Path(profile.absolutePath()) ## returns profile/saves
+        profile_path: Path = Path(profile.absolutePath())  ## returns profile/saves
         if profile_path.exists():
             profile_user_ltx: Path = profile_path / "user.ltx"
 
@@ -275,48 +270,54 @@ class StalkerLocalSaveGame(BasicLocalSavegames):
         return isLocalSavesEnabled
 
     def mappings(self, profile_save_dir: QDir):
-        print(f'profileSaves = {profile_save_dir.absolutePath()}')
-        print(f'{self.game_save_dir() = }')
+        print(f"profileSaves = {profile_save_dir.absolutePath()}")
+        print(f"{self.game_save_dir() = }")
         gameDir = self._game.gameDirectory()
 
-        print(f'{self.mo_game_save_dir() = }\ngame mo_appdata = {gameDir.filePath("mo_appdata")}')
+        print(
+            f"{self.mo_game_save_dir() = }\ngame mo_appdata = {gameDir.filePath('mo_appdata')}"
+        )
 
-        
         ## maps from MO2/plugins/basic_games/games/stalkeranomaly/mo_fsgame.ltx into the game folder as fsgame.ltx
         mo2_dir: str = QDir("./").currentPath()
-        mo_ltx_dir: str = QDir(mo2_dir).filePath("plugins/basic_games/games/stalkeranomaly/mo_fsgame.ltx")
+        mo_ltx_dir: str = QDir(mo2_dir).filePath(
+            "plugins/basic_games/games/stalkeranomaly/mo_fsgame.ltx"
+        )
         print(f"{mo_ltx_dir = }")
-        
+
         ## mapping profile saves to mo_appdata
         localsaves = mobase.Mapping(
-                source=profile_save_dir.absolutePath(),
-                destination=self.mo_game_save_dir(),
-                is_directory=True,
-                create_target=True,
-            )
+            source=profile_save_dir.absolutePath(),
+            destination=self.mo_game_save_dir(),
+            is_directory=True,
+            create_target=True,
+        )
 
         ## override the game's fsgame.ltx with our own, pointing to mo_appdata instead
         mo_fsgame = mobase.Mapping(
             source=mo_ltx_dir,
             destination=gameDir.filePath("fsgame.ltx"),
             is_directory=False,
-            create_target=False
+            create_target=False,
         )
 
         ## mapping user.ltx into mo_appdata
-        print(f"profile ini path = {QDir(profile_save_dir.filePath("../user.ltx")).absolutePath()}")
-        profile_user_ltx: str = QDir(profile_save_dir.filePath("../user.ltx")).absolutePath()
+        print(
+            f"profile ini path = {QDir(profile_save_dir.filePath('../user.ltx')).absolutePath()}"
+        )
+        profile_user_ltx: str = QDir(
+            profile_save_dir.filePath("../user.ltx")
+        ).absolutePath()
         mo_game_user_ltx: str = QDir(self.mo_game_save_dir()).filePath("user.ltx")
 
         profile_ini = mobase.Mapping(
-            source = profile_user_ltx,
+            source=profile_user_ltx,
             destination=mo_game_user_ltx,
             is_directory=False,
-            create_target=False
+            create_target=False,
         )
 
-
-        return [ localsaves, mo_fsgame, profile_ini]
+        return [localsaves, mo_fsgame, profile_ini]
 
 
 class StalkerAnomalyGame(BasicGame, mobase.IPluginFileMapper):
@@ -350,8 +351,8 @@ class StalkerAnomalyGame(BasicGame, mobase.IPluginFileMapper):
         self._register_feature(StalkerAnomalyModDataChecker())
         self._register_feature(StalkerAnomalyModDataContent())
         self._register_feature(StalkerAnomalySaveGameInfo())
-        print(f'GameSavesDir = {self.GameSavesDirectory}', file=sys.stderr)
-        print(f'savesDir = {self.savesDirectory().absolutePath()}', file=sys.stderr)
+        print(f"GameSavesDir = {self.GameSavesDirectory}", file=sys.stderr)
+        print(f"savesDir = {self.savesDirectory().absolutePath()}", file=sys.stderr)
         self._register_feature(StalkerLocalSaveGame(self))
         organizer.onAboutToRun(lambda _str: self.aboutToRun(_str))
         return True
@@ -369,7 +370,6 @@ class StalkerAnomalyGame(BasicGame, mobase.IPluginFileMapper):
                 with open(dbg_path, "w", encoding="utf-8"):
                     pass
         return True
-
 
     def executables(self) -> list[mobase.ExecutableInfo]:
         info = [
@@ -392,7 +392,7 @@ class StalkerAnomalyGame(BasicGame, mobase.IPluginFileMapper):
         save_games = super().listSaves(folder)
         path = Path(folder.absolutePath())
         ext = self._mappings.savegameExtension.get()
-        save_games.extend(StalkerAnomalySaveGame(f) for f in path.glob(f'*.{ext}'))
+        save_games.extend(StalkerAnomalySaveGame(f) for f in path.glob(f"*.{ext}"))
         return save_games
         # return [
         #     StalkerAnomalySaveGame(path)
@@ -409,6 +409,5 @@ class StalkerAnomalyGame(BasicGame, mobase.IPluginFileMapper):
         m.isDirectory = True
         m.source = appdata
         m.destination = appdata
-        
 
         return [m]
