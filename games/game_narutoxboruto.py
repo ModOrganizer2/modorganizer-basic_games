@@ -38,7 +38,7 @@ def detect_game_root() -> str:
     if override and _has_game_files(Path(override)):
         return str(Path(override))
 
-    candidates = []
+    candidates: list[Path] = []
     for letter in "CDEFGHIJKLMNOPQRSTUVWXYZ":
         for name in GAME_DIR_NAMES:
             candidates.append(Path(f"{letter}:/") / name)
