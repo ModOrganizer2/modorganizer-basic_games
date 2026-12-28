@@ -4,11 +4,13 @@ Uses the same loose-file layout as Storm Connections (``data_win32`` virtual
 Data root, ``data/launch`` for CPK archives) and a separate ``NS4`` short name
 so game-specific plugins can distinguish the two titles.
 """
+
 import os
 from pathlib import Path
 
-import mobase
 from PyQt6.QtCore import QDir
+
+import mobase
 
 from ..basic_features import BasicLocalSavegames
 from ..basic_game import BasicGame
@@ -58,9 +60,11 @@ def detect_saves_directory() -> QDir:
     if RUNE_SAVES.is_dir():
         return QDir(str(RUNE_SAVES))
 
-    userdata = Path(
-        os.environ.get("PROGRAMFILES(X86)", "C:/Program Files (x86)")
-    ) / "Steam" / "userdata"
+    userdata = (
+        Path(os.environ.get("PROGRAMFILES(X86)", "C:/Program Files (x86)"))
+        / "Steam"
+        / "userdata"
+    )
     try:
         for p in userdata.iterdir():
             remote = p / STEAM_ID / "remote"
@@ -121,8 +125,6 @@ class NS4Game(BasicGame):
 
     def init(self, organizer: mobase.IOrganizer) -> bool:
         super().init(organizer)
-        organizer.gameFeatures().registerFeature(
-            self, NS4ModDataChecker(), 1000, True
-        )
+        organizer.gameFeatures().registerFeature(self, NS4ModDataChecker(), 1000, True)
         self._register_feature(BasicLocalSavegames(self))
         return True
